@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>PKI Blockchain — Vérification Réelle</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0a0e1a;
+      color: white;
+      font-family: 'Courier New', monospace;
+      padding: 30px;
+    }
+    h1 {
+      color: #7eb8ff;
+      text-align: center;
+      margin-bottom: 6px;
+      font-size: 1.4rem;
+      letter-spacing: 2px;
+    }
+    .subtitle {
+      text-align: center;
+      color: #4a6080;
+      font-size: 0.75rem;
+      margin-bottom: 24px;
+    }
+    .contract-info {
+      background: #0d1520;
+      border: 1px solid #1e3050;
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 24px;
+      font-size: 0.72rem;
+      color: #4a90d9;
+    }
+    .contract-info span { color: #7eb8ff; }
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .search-box input {
+      flex: 1;
+      padding: 14px;
+      background: #0d1520;
+      border: 2px solid #1e3050;
+      border-radius: 8px;
+      color: #e0e6ff;
+      font-family: 'Courier New', monospace;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.3s;
+    }
+    .search-box input:focus { border-color: #7eb8ff; }
+    .search-box input::placeholder { color: #4a6080; }
+    .btn-verify {
+      padding: 14px 24px;
+      background: #1a3a6a;
+      border: 2px solid #3a7adf;
+      border-radius: 8px;
+      color: #7eb8ff;
+      font-family: 'Courier New', monospace;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+      white-space: nowrap;
+    }
+    .btn-verify:hover { background: #2a4a8a; border-color: #7eb8ff; }
+    .btn-verify:disabled { opacity: 0.4; cursor: not-allowed; }
+    .examples {
+      margin-bottom: 20px;
+      font-size: 0.72rem;
+      color: #4a6080;
+    }
+    .examples span {
+      color: #4a90d9;
+      cursor: pointer;
+      margin-right: 12px;
+      text-decoration: underline;
+    }
+    .examples span:hover { color: #7eb8ff; }
+    .log-container {
+      background: #050a12;
+      border: 1px solid #1e3050;
+      border-radius: 10px;
+      padding: 16px;
+      min-height: 180px;
+      margin-bottom: 24px;
+      font-size: 0.75rem;
+      line-height: 1.8;
+    }
+    .result-box {
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      display: none;
+    }
+    .result-valid {
+      background: #071a0f;
+      border: 2px solid #4cff91;
+    }
+    .result-invalid {
+      background: #1a0707;
+      border: 2px solid #ff4c4c;
+      animation: shake 0.5s ease;
+    }
+    .result-expired {
+      background: #1a1000;
+      border: 2px solid #ffaa00;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-8px); }
+      80% { transform: translateX(8px); }
+    }
+    .result-icon { font-size: 3rem; margin-bottom: 10px; }
+    .result-title {
+      font-size: 1.4rem;
+      font-weight: bold;
+      letter-spacing: 3px;
+      margin-bottom: 10px;
+    }
+    .result-detail {
+      font-size: 0.78rem;
+      color: #8090a0;
+      line-height: 1.8;
+    }
+    .result-hash {
+      margin-top: 14px;
+      padding: 10px;
+      background: #0d1520;
+      border-radius: 6px;
+      font-size: 0.65rem;
+      word-break: break-all;
+      color: #4a90d9;
+      text-align: left;
+    }
+    .spinner {
+      display: inline-block;
+      width: 12px; height: 12px;
+      border: 2px solid #1e3050;
+      border-top-color: #7eb8ff;
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <h1> PKI Blockchain — Vérification Réelle</h1>
+  <p class="subtitle">Connexion directe au smart contract Ethereum Sepolia</p>
+
+  <div class="contract-info">
+     Contrat : <span>0xf6748C0426B85c13d74D13b233fd56cc6f3DF251</span><br>
+     Réseau : <span>Ethereum Sepolia Testnet</span> &nbsp;|&nbsp;
+     Solidity : <span>v0.8.27</span>
+  </div>
+
+  <div class="search-box">
+    <input type="text" id="certIdInput"
+      placeholder="Entrez l'identifiant du certificat (ex: COUMBA-2026-FINAL)"
+      onkeypress="if(event.key==='Enter') startVerification()" />
+    <button class="btn-verify" id="btnVerify" onclick="startVerification()">
+      ▶ VÉRIFIER
+    </button>
+  </div>
+
+  
+
+  <div class="log-container" id="logBox">
+    <span style="color:#7eb8ff;">→ Entrez un identifiant et cliquez sur Vérifier.</span>
+  </div>
+
+  <div class="result-box" id="resultBox"></div>
+
+  <script>
+
+    const CONTRACT_ADDRESS = '0xf6748C0426B85c13d74D13b233fd56cc6f3DF251';
+    const RPC_URL = 'https://ethereum-sepolia-rpc.publicnode.com';
+
+    const ABI = [
+      {
+        "inputs": [{ "name": "certId", "type": "string" }],
+        "name": "getCertificate",
+        "outputs": [
+          { "name": "certHash",       "type": "bytes32" },
+          { "name": "ipfsCid",        "type": "string"  },
+          { "name": "timestamp",      "type": "uint256" },
+          { "name": "expirationDate", "type": "uint256" },
+          { "name": "status",         "type": "uint8"   }
+        ],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [{ "name": "certId", "type": "string" }],
+        "name": "isValid",
+        "outputs": [{ "name": "", "type": "bool" }],
+        "stateMutability": "view",
+        "type": "function"
+      }
+    ];
+
+    function sleep(ms) {
+      return new Promise(r => setTimeout(r, ms));
+    }
+
+    function addLog(type, msg) {
+      const box = document.getElementById('logBox');
+      const now = new Date().toLocaleTimeString('fr-FR');
+      const colors = { ok:'#4cff91', err:'#ff4c4c', info:'#7eb8ff', warn:'#ffaa00' };
+      const icons  = { ok:'✓', err:'✗', info:'→', warn:'' };
+      box.innerHTML += '<div style="color:' + colors[type] + '">' +
+        '<span style="color:#4a6080">[' + now + ']</span> ' +
+        icons[type] + ' ' + msg + '</div>';
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function clearLog() {
+      document.getElementById('logBox').innerHTML = '';
+    }
+
+    function timestampToDate(ts) {
+      return new Date(Number(ts) * 1000).toLocaleDateString('fr-FR', {
+        day: 'numeric', month: 'long', year: 'numeric'
+      });
+    }
+
+    function fillAndVerify(certId) {
+      document.getElementById('certIdInput').value = certId;
+      startVerification();
+    }
+
+    async function startVerification() {
+      const certId = document.getElementById('certIdInput').value.trim();
+      if (!certId) {
+        alert('Veuillez entrer un identifiant de certificat.');
+        return;
+      }
+
+      const btn = document.getElementById('btnVerify');
+      const resultBox = document.getElementById('resultBox');
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> VÉRIFICATION...';
+      resultBox.style.display = 'none';
+      clearLog();
+
+      try {
+
+        addLog('info', 'Connexion au réseau Ethereum Sepolia...');
+        await sleep(600);
+
+        const provider = new ethers.JsonRpcProvider(RPC_URL);
+        const contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, provider);
+
+        addLog('ok', 'Connexion établie');
+        await sleep(400);
+
+        addLog('info', 'Appel getCertificate("' + certId + '")...');
+        await sleep(500);
+
+        const result = await contract.getCertificate(certId);
+        const certHash   = result[0];
+        const ipfsCid    = result[1];
+        const timestamp  = result[2];
+        const expiration = result[3];
+        const statusCode = Number(result[4]);
+
+        if (certHash === '0x0000000000000000000000000000000000000000000000000000000000000000') {
+          addLog('err', 'Certificat introuvable : "' + certId + '"');
+          resultBox.className = 'result-box result-invalid';
+          resultBox.style.display = 'block';
+          resultBox.innerHTML =
+            '<div class="result-icon"></div>' +
+            '<div class="result-title" style="color:#ff4c4c">CERTIFICAT INTROUVABLE</div>' +
+            '<div class="result-detail">Aucun certificat avec l\'identifiant <strong>' +
+            certId + '</strong> n\'existe sur la blockchain.</div>';
+          return;
+        }
+
+        addLog('ok', 'Hash     : ' + certHash.substring(0,22) + '...');
+        addLog('ok', 'CID IPFS : ' + ipfsCid.substring(0,22) + '...');
+        addLog('ok', 'Émis le  : ' + timestampToDate(timestamp));
+        addLog('ok', 'Expire   : ' + timestampToDate(expiration));
+        await sleep(500);
+
+        addLog('info', 'Vérification statut via isValid()...');
+        await sleep(600);
+
+        const valid = await contract.isValid(certId);
+        const statusLabels = { 0:'VALIDE', 1:'RÉVOQUÉ', 2:'EXPIRÉ' };
+
+        addLog(
+          statusCode === 0 ? 'ok' : 'err',
+          'Statut : ' + statusLabels[statusCode] + ' (' + statusCode + ')'
+        );
+        addLog(
+          valid ? 'ok' : 'err',
+          'isValid() → ' + valid
+        );
+        await sleep(400);
+
+        if (statusCode === 0 && valid) {
+
+          addLog('ok', '✓ Certificat authentique et valide');
+          resultBox.className = 'result-box result-valid';
+          resultBox.style.display = 'block';
+          resultBox.innerHTML =
+            '<div class="result-icon"></div>' +
+            '<div class="result-title" style="color:#4cff91">CERTIFICAT VALIDE</div>' +
+            '<div class="result-detail">' +
+              'Émis le : <strong>' + timestampToDate(timestamp) + '</strong><br>' +
+              'Expire le : <strong>' + timestampToDate(expiration) + '</strong>' +
+            '</div>' +
+            '<div class="result-hash">' +
+              ' Hash : ' + certHash + '<br>' +
+              ' CID IPFS : ' + ipfsCid +
+            '</div>';
+
+        } else if (statusCode === 1) {
+
+          addLog('err', ' ACCÈS REFUSÉ — Certificat révoqué');
+          resultBox.className = 'result-box result-invalid';
+          resultBox.style.display = 'block';
+          resultBox.innerHTML =
+            '<div class="result-icon"></div>' +
+            '<div class="result-title" style="color:#ff4c4c">CERTIFICAT RÉVOQUÉ</div>' +
+            '<div class="result-detail">' +
+              'Ce certificat a été <strong style="color:#ff4c4c">révoqué</strong>.<br>' +
+              'Statut blockchain : <strong style="color:#ff4c4c">Revoked (1)</strong>' +
+            '</div>' +
+            '<div class="result-hash">' +
+              ' Hash : ' + certHash + '<br>' +
+              ' CID IPFS : ' + ipfsCid +
+            '</div>';
+
+        } else {
+
+          addLog('warn', ' ACCÈS REFUSÉ — Certificat expiré');
+          resultBox.className = 'result-box result-expired';
+          resultBox.style.display = 'block';
+          resultBox.innerHTML =
+            '<div class="result-icon"></div>' +
+            '<div class="result-title" style="color:#ffaa00">CERTIFICAT EXPIRÉ</div>' +
+            '<div class="result-detail">' +
+              'Expiré le <strong style="color:#ffaa00">' + timestampToDate(expiration) + '</strong>.<br>' +
+              'Statut blockchain : <strong style="color:#ffaa00">Expired (2)</strong>' +
+            '</div>' +
+            '<div class="result-hash">' +
+              ' Hash : ' + certHash + '<br>' +
+              ' CID IPFS : ' + ipfsCid +
+            '</div>';
+        }
+
+      } catch (error) {
+        addLog('err', 'Erreur : ' + error.message);
+        resultBox.className = 'result-box result-invalid';
+        resultBox.style.display = 'block';
+        resultBox.innerHTML =
+          '<div class="result-icon"></div>' +
+          '<div class="result-title" style="color:#ff4c4c">ERREUR DE CONNEXION</div>' +
+          '<div class="result-detail">Impossible de contacter Ethereum Sepolia.<br>' +
+          'Vérifiez votre connexion internet.</div>';
+      }
+
+      btn.disabled = false;
+      btn.textContent = '▶ VÉRIFIER';
+    }
+
+  </script>
+
+</body>
+</html>
